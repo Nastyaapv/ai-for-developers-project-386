@@ -1,0 +1,44 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+/// Ровно те же проверки, что и `mise run check`, но привязанные к git-хукам.
+local typecheckStep = new Step {
+  dir = "frontend"
+  check = "npm run typecheck"
+}
+
+local testsStep = new Step {
+  check = "mise run test"
+}
+
+steps {
+  ["trailing-whitespace"] = Builtins.trailing_whitespace
+  ["newlines"] = Builtins.newlines
+
+  ["golangci-lint"] = (Builtins.golangci_lint) {
+    exclude = List("backend/internal/httpapi/api.gen.go")
+  }
+
+  ["oxlint"] = (Builtins.ox_lint) {
+    dir = "frontend"
+    prefix = List("npm", "exec", "--")
+    exclude = List("src/client/**")
+  }
+
+  ["prettier"] = (Builtins.prettier) {
+    dir = "frontend"
+    prefix = List("npm", "exec", "--")
+    exclude = List("src/client/**", "package-lock.json")
+  }
+
+  ["typecheck"] = typecheckStep
+  ["tests"] = testsStep
+}
+
+hooks {
+  ["commit-msg"] {
+    steps {
+      ["conventional-commit"] = Builtins.check_conventional_commit
+    }
+  }
+}

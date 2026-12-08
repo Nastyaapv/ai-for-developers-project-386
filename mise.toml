@@ -1,0 +1,157 @@
+[settings]
+experimental = true
+
+[tools]
+go = "1.27.4"
+node = "24.23.0"
+golangci-lint = "2.15.0"
+hk = "2.15.0"
+pitchfork = "2.37.0"
+
+[env]
+PORT = "8080"
+
+# --- Установка ---------------------------------------------------------------
+
+[tasks.setup]
+description = "Установить зависимости, сгенерировать код и подключить git-хуки"
+run = [
+  { task = "deps" },
+  { task = "gen" },
+  "hk install --mise",
+]
+
+[tasks.deps]
+description = "Установить зависимости всех пакетов"
+run = [
+  { task = "deps:contract" },
+  { tasks = ["deps:backend", "deps:frontend"] },
+]
+
+[tasks."deps:contract"]
+description = "Зависимости TypeSpec"
+dir = "contract"
+run = "npm ci"
+
+[tasks."deps:backend"]
+description = "Go-модули"
+dir = "backend"
+run = "go mod download"
+
+[tasks."deps:frontend"]
+description = "npm-пакеты фронтенда"
+dir = "frontend"
+run = "npm ci"
+
+# --- Контракт и генерация ----------------------------------------------------
+
+[tasks.contract]
+description = "Скомпилировать TypeSpec в OpenAPI"
+dir = "contract"
+run = "npx tsp compile ."
+
+[tasks.gen]
+description = "Сгенерировать Go-сервер и клиентский SDK из контракта"
+run = [
+  { task = "contract" },
+  { tasks = ["gen:backend", "gen:frontend"] },
+]
+
+[tasks."gen:backend"]
+description = "Сгенерировать типы, маршруты и strict-сервер на Go"
+dir = "backend"
+run = "go tool oapi-codegen -config oapi-codegen.yaml ../openapi/openapi.yaml"
+
+[tasks."gen:frontend"]
+description = "Сгенерировать клиентский SDK фронтенда"
+dir = "frontend"
+run = "npm run gen"
+
+# --- Проверки ----------------------------------------------------------------
+
+[tasks.check]
+description = "Линтер, типы, тесты и сборка — всё, что сейчас есть в проекте"
+run = [
+  { task = "check:generated" },
+  { tasks = ["lint", "typecheck", "test", "build"] },
+]
+
+[tasks."check:generated"]
+description = "Проверить, что сгенерированный код совпадает с контрактом"
+run = [
+  { task = "gen" },
+  "git diff --exit-code -- openapi backend/internal/httpapi frontend/src/client",
+]
+
+[tasks.lint]
+description = "Линтеры и проверка форматирования"
+run = [{ tasks = ["lint:backend", "lint:frontend"] }]
+
+[tasks."lint:backend"]
+description = "golangci-lint"
+dir = "backend"
+run = "golangci-lint run ./..."
+
+[tasks."lint:frontend"]
+description = "oxlint + prettier"
+dir = "frontend"
+run = "npm run lint && npm run format:check"
+
+[tasks.typecheck]
+description = "Проверка типов TypeScript"
+dir = "frontend"
+run = "npm run typecheck"
+
+[tasks.test]
+description = "Дымовые тесты бэкенда и фронтенда"
+run = [
+  { task = "test:backend" },
+  { task = "test:frontend" },
+]
+
+[tasks."test:backend"]
+description = "go test"
+dir = "backend"
+run = "go test ./..."
+
+[tasks."test:frontend"]
+description = "vitest"
+dir = "frontend"
+run = "npm test"
+
+[tasks.build]
+description = "Сборка бэкенда и фронтенда"
+run = [{ tasks = ["build:backend", "build:frontend"] }]
+
+[tasks."build:backend"]
+description = "go build"
+dir = "backend"
+run = "go build ./..."
+
+[tasks."build:frontend"]
+description = "vite build"
+dir = "frontend"
+run = "npm run build"
+
+# --- Разработка --------------------------------------------------------------
+
+[tasks.dev]
+description = "Поднять бэкенд и фронтенд как daemons"
+daemons = ["backend", "frontend"]
+run = "mise daemons status"
+
+[tasks.stop]
+description = "Остановить фоновые процессы"
+run = "mise daemons stop"
+
+[daemons.backend]
+run = "exec go -C backend run ./cmd/server"
+ready_port = 8080
+
+[daemons.frontend]
+run = "exec npm --prefix frontend run dev"
+ready_port = 5173
+depends = ["backend"]
+
+[hooks]
+postinstall = "mise run setup"
