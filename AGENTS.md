@@ -21,3 +21,19 @@
 - Коммиты — Conventional Commits: `<type>(<scope>): <summary>`. Типы: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`. Формат проверяет commit-msg хук hk.
 - Все версии инструментов и задачи — в `mise.toml`, не в README и не в CI.
 - Перед коммитом должны проходить `mise run check` и git-хуки `hk` (включаются через `mise run setup`).
+
+## Agent skills
+
+Инженерные скиллы Мэтта Покока лежат в `.agents/skills/` (набор `mattpocock/skills`, версия зафиксирована в `skills-lock.json`). OpenCode подхватывает их автоматически, в других агентах на них ссылаются по пути `@.agents/skills/<name>/SKILL.md`. Обновление — `npx skills@latest update`, переустановка — `npx skills@latest install`.
+
+### Issue tracker
+
+Issues and specs live as GitHub issues in `Nastyaapv/ai-for-developers-project-386`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default canonical triage vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the repo root, ADRs in `docs/adr/`. See `docs/agents/domain.md`.
