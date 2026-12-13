@@ -1,34 +1,54 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 
-function renderApp() {
+afterEach(cleanup);
+
+function renderAt(path: string) {
   return render(
     <MantineProvider>
-      <App />
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
     </MantineProvider>,
   );
 }
 
-afterEach(() => {
-  vi.unstubAllGlobals();
+describe('главная страница', () => {
+  it('рассказывает о сервисе и ведёт на страницу бронирования', () => {
+    renderAt('/');
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Календарь звонков' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/гость выбирает слот и бронирует звонок/i)).toBeInTheDocument();
+    expect(screen.getByText('Выберите тип встречи')).toBeInTheDocument();
+    expect(screen.getByText('Выберите свободный слот')).toBeInTheDocument();
+    expect(screen.getByText('Забронируйте звонок')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Забронировать' })).toHaveAttribute('href', '/booking');
+  });
+
+  it('по кнопке открывает страницу бронирования', () => {
+    renderAt('/');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Забронировать' }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Бронирование' })).toBeInTheDocument();
+  });
 });
 
-describe('App', () => {
-  it('поднимается и показывает ответ API', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ status: 'ok' }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      }),
-    );
-    vi.stubGlobal('fetch', fetchMock);
+describe('страница бронирования', () => {
+  it('открывается по прямому адресу и возвращает на главную', () => {
+    renderAt('/booking');
 
-    renderApp();
+    expect(screen.getByRole('heading', { level: 1, name: 'Бронирование' })).toBeInTheDocument();
 
-    expect(await screen.findByText('Бэкенд отвечает на /health')).toBeInTheDocument();
-    const request = fetchMock.mock.calls[0]?.[0] as Request;
-    expect(request.url).toBe('http://localhost:8080/health');
+    fireEvent.click(screen.getByRole('link', { name: 'На главную' }));
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Календарь звонков' }),
+    ).toBeInTheDocument();
   });
 });
