@@ -1,20 +1,8 @@
 import { Button, Container, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { Link } from 'react-router-dom';
+import { routes } from '../routes';
 
-const steps = [
-  {
-    title: 'Выберите тип встречи',
-    description: 'Название, описание и длительность звонка задаёт владелец календаря.',
-  },
-  {
-    title: 'Выберите свободный слот',
-    description: 'В календаре видно свободное время на ближайшие две недели.',
-  },
-  {
-    title: 'Забронируйте звонок',
-    description: 'Подтвердите время — слот закрепляется за вами.',
-  },
-];
+const steps = ['Выберите тип встречи', 'Выберите свободный слот', 'Забронируйте звонок'];
 
 export function HomePage() {
   return (
@@ -29,22 +17,19 @@ export function HomePage() {
 
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
           {steps.map((step, index) => (
-            <Paper key={step.title} withBorder p="lg" radius="md">
+            <Paper key={step} withBorder p="lg" radius="md">
               <Stack gap="xs">
                 <Text c="dimmed" fw={700} size="sm">
                   Шаг {index + 1}
                 </Text>
-                <Text fw={600}>{step.title}</Text>
-                <Text c="dimmed" size="sm">
-                  {step.description}
-                </Text>
+                <Text fw={600}>{step}</Text>
               </Stack>
             </Paper>
           ))}
         </SimpleGrid>
 
         <Group>
-          <Button component={Link} to="/booking" size="md">
+          <Button component={Link} to={routes.booking} size="md">
             Забронировать
           </Button>
         </Group>

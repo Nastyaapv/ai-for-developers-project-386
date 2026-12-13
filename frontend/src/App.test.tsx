@@ -3,6 +3,7 @@ import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { routes } from './routes';
 
 afterEach(cleanup);
 
@@ -16,39 +17,42 @@ function renderAt(path: string) {
   );
 }
 
+function expectHeading(name: string) {
+  expect(screen.getByRole('heading', { level: 1, name })).toBeInTheDocument();
+}
+
 describe('главная страница', () => {
   it('рассказывает о сервисе и ведёт на страницу бронирования', () => {
-    renderAt('/');
+    renderAt(routes.home);
 
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Календарь звонков' }),
-    ).toBeInTheDocument();
+    expectHeading('Календарь звонков');
     expect(screen.getByText(/гость выбирает слот и бронирует звонок/i)).toBeInTheDocument();
     expect(screen.getByText('Выберите тип встречи')).toBeInTheDocument();
     expect(screen.getByText('Выберите свободный слот')).toBeInTheDocument();
     expect(screen.getByText('Забронируйте звонок')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Забронировать' })).toHaveAttribute('href', '/booking');
+    expect(screen.getByRole('link', { name: 'Забронировать' })).toHaveAttribute(
+      'href',
+      routes.booking,
+    );
   });
 
   it('по кнопке открывает страницу бронирования', () => {
-    renderAt('/');
+    renderAt(routes.home);
 
     fireEvent.click(screen.getByRole('link', { name: 'Забронировать' }));
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Бронирование' })).toBeInTheDocument();
+    expectHeading('Бронирование');
   });
 });
 
 describe('страница бронирования', () => {
   it('открывается по прямому адресу и возвращает на главную', () => {
-    renderAt('/booking');
+    renderAt(routes.booking);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Бронирование' })).toBeInTheDocument();
+    expectHeading('Бронирование');
 
     fireEvent.click(screen.getByRole('link', { name: 'На главную' }));
 
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Календарь звонков' }),
-    ).toBeInTheDocument();
+    expectHeading('Календарь звонков');
   });
 });
