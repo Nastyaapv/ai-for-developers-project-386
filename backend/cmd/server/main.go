@@ -15,9 +15,15 @@ func main() {
 		port = "8080"
 	}
 
+	server, err := httpapi.Open(os.Getenv("DATABASE_PATH"))
+	if err != nil {
+		log.Fatalf("open database: %v", err)
+	}
+	defer func() { _ = server.Close() }()
+
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           httpapi.NewHandler(),
+		Handler:           server.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

@@ -9,6 +9,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       // В разработке фронтенд и бэкенд живут на одном origin через прокси Vite.
+      '/api': 'http://localhost:8080',
       '/health': 'http://localhost:8080',
     },
   },
