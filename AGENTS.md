@@ -19,6 +19,7 @@
 ## Правила
 
 - Коммиты — Conventional Commits: `<type>(<scope>): <summary>`. Типы: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`. Формат проверяет commit-msg хук hk.
+- Коммит реализации ссылается на тикет, который он закрывает: `<type>: <summary> (#<номер>)`, например `feat: запись на свободный слот (#12)`.
 - Все версии инструментов и задачи — в `mise.toml`, не в README и не в CI.
 - Перед коммитом должны проходить `mise run check` и git-хуки `hk` (включаются через `mise run setup`).
 
