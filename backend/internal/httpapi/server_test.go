@@ -106,6 +106,111 @@ func TestListEventTypesReturnsSeedInStableOrder(t *testing.T) {
 	}
 }
 
+func TestAdminEventTypeCRUDAndValidation(t *testing.T) {
+	server := mustOpen(t, filepath.Join(t.TempDir(), "calendar.db"))
+	handler := server.Handler()
+
+	createRec := doJSON(t, handler, http.MethodPost, "/api/admin/event-types", map[string]any{
+		"title":           "  Стратегическая сессия  ",
+		"description":     "Длинный разговор",
+		"durationMinutes": 90,
+	})
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("create status = %d, want 201: %s", createRec.Code, createRec.Body.String())
+	}
+	var created EventType
+	if err := json.Unmarshal(createRec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode created: %v", err)
+	}
+	if created.Title != "Стратегическая сессия" || created.DurationMinutes != 90 || created.Archived {
+		t.Fatalf("unexpected created: %+v", created)
+	}
+	if got := createRec.Header().Get("Location"); got != "/api/admin/event-types/"+created.Id {
+		t.Fatalf("location = %q", got)
+	}
+
+	invalidRec := doJSON(t, handler, http.MethodPost, "/api/admin/event-types", map[string]any{
+		"title":           "",
+		"durationMinutes": 1,
+	})
+	if invalidRec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid status = %d, want 422", invalidRec.Code)
+	}
+	if got := invalidRec.Header().Get("Content-Type"); got != "application/problem+json" {
+		t.Fatalf("problem content-type = %q", got)
+	}
+	var validationProblem Problem
+	if err := json.Unmarshal(invalidRec.Body.Bytes(), &validationProblem); err != nil {
+		t.Fatalf("decode validation problem: %v", err)
+	}
+	if validationProblem.Type != "validation_failed" || validationProblem.Errors == nil || len(*validationProblem.Errors) < 2 {
+		t.Fatalf("unexpected validation problem: %+v", validationProblem)
+	}
+
+	patchRec := doJSON(t, handler, http.MethodPatch, "/api/admin/event-types/"+created.Id, map[string]any{
+		"title":           "Обновлённая сессия",
+		"durationMinutes": 45,
+	})
+	if patchRec.Code != http.StatusOK {
+		t.Fatalf("patch status = %d, want 200: %s", patchRec.Code, patchRec.Body.String())
+	}
+	var updated EventType
+	if err := json.Unmarshal(patchRec.Body.Bytes(), &updated); err != nil {
+		t.Fatalf("decode updated: %v", err)
+	}
+	if updated.Title != "Обновлённая сессия" || updated.DurationMinutes != 45 || updated.Description == nil || *updated.Description != "Длинный разговор" {
+		t.Fatalf("unexpected updated: %+v", updated)
+	}
+
+	notFoundPatch := doJSON(t, handler, http.MethodPatch, "/api/admin/event-types/missing", map[string]any{"title": "x"})
+	if notFoundPatch.Code != http.StatusNotFound {
+		t.Fatalf("patch unknown status = %d, want 404", notFoundPatch.Code)
+	}
+	var notFound Problem
+	if err := json.Unmarshal(notFoundPatch.Body.Bytes(), &notFound); err != nil || notFound.Type != "not_found" {
+		t.Fatalf("unexpected not_found: %+v err=%v", notFound, err)
+	}
+
+	archiveRec := doJSON(t, handler, http.MethodDelete, "/api/admin/event-types/"+created.Id, nil)
+	if archiveRec.Code != http.StatusNoContent {
+		t.Fatalf("delete status = %d, want 204", archiveRec.Code)
+	}
+	archiveAgain := doJSON(t, handler, http.MethodDelete, "/api/admin/event-types/"+created.Id, nil)
+	if archiveAgain.Code != http.StatusNoContent {
+		t.Fatalf("second delete status = %d, want 204", archiveAgain.Code)
+	}
+	deleteUnknown := doJSON(t, handler, http.MethodDelete, "/api/admin/event-types/missing", nil)
+	if deleteUnknown.Code != http.StatusNotFound {
+		t.Fatalf("delete unknown status = %d, want 404", deleteUnknown.Code)
+	}
+
+	publicRec := doJSON(t, handler, http.MethodGet, "/api/event-types", nil)
+	var active []EventType
+	if err := json.Unmarshal(publicRec.Body.Bytes(), &active); err != nil {
+		t.Fatalf("decode active: %v", err)
+	}
+	for _, item := range active {
+		if item.Id == created.Id {
+			t.Fatalf("archived type must not be in public list")
+		}
+	}
+
+	adminRec := doJSON(t, handler, http.MethodGet, "/api/admin/event-types", nil)
+	var all []EventType
+	if err := json.Unmarshal(adminRec.Body.Bytes(), &all); err != nil {
+		t.Fatalf("decode admin: %v", err)
+	}
+	foundArchived := false
+	for _, item := range all {
+		if item.Id == created.Id && item.Archived {
+			foundArchived = true
+		}
+	}
+	if !foundArchived {
+		t.Fatalf("archived type must remain in admin list")
+	}
+}
+
 func TestSeedIsIdempotentAndPreservesArchived(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "calendar.db")
 	first := mustOpen(t, path)

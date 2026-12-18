@@ -8,6 +8,14 @@ import { routes } from './routes';
 
 vi.mock('./client', () => ({
   listEventTypes: vi.fn(),
+  listAdminEventTypes: vi.fn(),
+  createEventType: vi.fn(),
+  updateEventType: vi.fn(),
+  archiveEventType: vi.fn(),
+  listEventTypeSlots: vi.fn(),
+  createBooking: vi.fn(),
+  listAdminBookings: vi.fn(),
+  getBooking: vi.fn(),
 }));
 
 const demoTypes: EventType[] = [
