@@ -154,7 +154,7 @@ func (s Schedule) ValidateStart(now time.Time, start time.Time, duration int, ac
 
 	step := s.Step(activeDurations)
 	diff := start.Sub(workStart)
-	if diff < 0 || diff%time.Duration(step)*time.Minute != 0 {
+	if diff < 0 || diff%(time.Duration(step)*time.Minute) != 0 {
 		return fmt.Errorf("время не совпадает с сеткой слотов с шагом %d минут", step)
 	}
 	return nil

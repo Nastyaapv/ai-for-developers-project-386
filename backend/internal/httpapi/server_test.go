@@ -7,7 +7,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/Nastyaapv/ai-for-developers-project-386/backend/internal/calendar"
 )
 
 func TestGetHealth(t *testing.T) {
@@ -103,6 +107,80 @@ func TestListEventTypesReturnsSeedInStableOrder(t *testing.T) {
 		if body[i].Id == "" {
 			t.Fatalf("item %d has empty id", i)
 		}
+	}
+}
+
+func TestListEventTypeSlotsFormatWindowAndNotFound(t *testing.T) {
+	now := time.Date(2026, 12, 14, 8, 0, 0, 0, calendar.MoscowLocation)
+	server := mustOpen(t, filepath.Join(t.TempDir(), "calendar.db"), WithClock(func() time.Time { return now }))
+	handler := server.Handler()
+
+	listRec := doJSON(t, handler, http.MethodGet, "/api/event-types", nil)
+	var types []EventType
+	if err := json.Unmarshal(listRec.Body.Bytes(), &types); err != nil {
+		t.Fatalf("decode event types: %v", err)
+	}
+	if len(types) != 3 {
+		t.Fatalf("event types len = %d", len(types))
+	}
+	shortType := types[0]
+	if shortType.DurationMinutes != 15 {
+		t.Fatalf("expected first demo type to be 15 minutes, got %d", shortType.DurationMinutes)
+	}
+
+	rec := doJSON(t, handler, http.MethodGet, "/api/event-types/"+shortType.Id+"/slots", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("slots status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "+03:00") {
+		t.Fatalf("slots must be returned with +03:00 offset: %s", rec.Body.String())
+	}
+	var slots []Slot
+	if err := json.Unmarshal(rec.Body.Bytes(), &slots); err != nil {
+		t.Fatalf("decode slots: %v", err)
+	}
+	// 10 будних дней окна, шаг 15 минут, длительность 15 минут: 36 слотов в день.
+	if len(slots) != 10*36 {
+		t.Fatalf("len(slots) = %d, want %d", len(slots), 10*36)
+	}
+	if !slots[0].Start.Equal(time.Date(2026, 12, 14, 9, 0, 0, 0, calendar.MoscowLocation)) {
+		t.Fatalf("first slot = %s", slots[0].Start)
+	}
+	if !slots[0].End.Equal(time.Date(2026, 12, 14, 9, 15, 0, 0, calendar.MoscowLocation)) {
+		t.Fatalf("first slot end = %s", slots[0].End)
+	}
+	last := slots[len(slots)-1]
+	if !last.Start.Equal(time.Date(2026, 12, 25, 17, 45, 0, 0, calendar.MoscowLocation)) {
+		t.Fatalf("last slot = %s", last.Start)
+	}
+	for _, slot := range slots {
+		if _, offset := slot.Start.Zone(); offset != 3*60*60 {
+			t.Fatalf("slot offset = %d, want +03:00", offset)
+		}
+		if weekday := slot.Start.Weekday(); weekday == time.Saturday || weekday == time.Sunday {
+			t.Fatalf("slot on weekend: %s", slot.Start)
+		}
+	}
+
+	notFoundRec := doJSON(t, handler, http.MethodGet, "/api/event-types/missing/slots", nil)
+	if notFoundRec.Code != http.StatusNotFound {
+		t.Fatalf("unknown slots status = %d, want 404", notFoundRec.Code)
+	}
+	if got := notFoundRec.Header().Get("Content-Type"); got != "application/problem+json" {
+		t.Fatalf("problem content-type = %q", got)
+	}
+	var problem Problem
+	if err := json.Unmarshal(notFoundRec.Body.Bytes(), &problem); err != nil || problem.Type != "not_found" {
+		t.Fatalf("unexpected problem: %+v err=%v", problem, err)
+	}
+
+	archiveRec := doJSON(t, handler, http.MethodDelete, "/api/admin/event-types/"+shortType.Id, nil)
+	if archiveRec.Code != http.StatusNoContent {
+		t.Fatalf("archive status = %d", archiveRec.Code)
+	}
+	archivedRec := doJSON(t, handler, http.MethodGet, "/api/event-types/"+shortType.Id+"/slots", nil)
+	if archivedRec.Code != http.StatusNotFound {
+		t.Fatalf("archived slots status = %d, want 404", archivedRec.Code)
 	}
 }
 
