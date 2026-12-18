@@ -147,7 +147,11 @@ export function AdminPage() {
     setFormProblem(null);
     const payload = {
       title: form.title,
-      description: form.description === '' ? undefined : form.description,
+      description: editing
+        ? form.description
+        : form.description === ''
+          ? undefined
+          : form.description,
       durationMinutes: form.durationMinutes,
     };
     try {
@@ -254,7 +258,7 @@ export function AdminPage() {
                         {activeTypes.map((item) => (
                           <Table.Tr key={item.id}>
                             <Table.Td>{item.title}</Table.Td>
-                            <Table.Td>{item.description ?? '—'}</Table.Td>
+                            <Table.Td>{item.description || '—'}</Table.Td>
                             <Table.Td>{item.durationMinutes} мин</Table.Td>
                             <Table.Td>
                               <Group gap="xs">
@@ -297,7 +301,7 @@ export function AdminPage() {
                           {archivedTypes.map((item) => (
                             <Table.Tr key={item.id}>
                               <Table.Td>{item.title}</Table.Td>
-                              <Table.Td>{item.description ?? '—'}</Table.Td>
+                              <Table.Td>{item.description || '—'}</Table.Td>
                               <Table.Td>{item.durationMinutes} мин</Table.Td>
                             </Table.Tr>
                           ))}

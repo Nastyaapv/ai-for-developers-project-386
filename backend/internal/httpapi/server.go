@@ -350,6 +350,9 @@ func (s *Server) UpdateEventType(ctx context.Context, request UpdateEventTypeReq
 	}
 
 	item, err := s.store.UpdateEventType(ctx, request.Id, body)
+	if errors.Is(err, ErrNotFound) {
+		return UpdateEventType404ApplicationProblemPlusJSONResponse(notFoundProblem()), nil
+	}
 	if err != nil {
 		return nil, err
 	}
