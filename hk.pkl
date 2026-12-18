@@ -33,6 +33,9 @@ steps {
 
   ["typecheck"] = typecheckStep
   ["tests"] = testsStep
+  ["check-generated"] = new Step {
+    check = "mise run check:generated"
+  }
 }
 
 hooks {

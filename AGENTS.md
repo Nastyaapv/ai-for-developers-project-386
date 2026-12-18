@@ -2,9 +2,9 @@
 
 ## Команды
 
-- `mise run setup` — установить зависимости, сгенерировать код из контракта, включить git-хуки.
+- `mise run setup` — установить зависимости, сгенерировать код, установить Chromium для Playwright и включить git-хуки.
 - `mise run dev` — поднять бэкенд (`:8080`) и фронтенд (`:5173`) как daemons mise.
-- `mise run check` — все проверки: генерация, линтеры, проверка типов, Go/Vitest-тесты, сборка, мутационная проверка и браузерный E2E. Эту же команду запускает CI.
+- `mise run check` — все проверки: генерация, линтеры, проверка типов, Go/Vitest-тесты, сборка, мутационная проверка и браузерный E2E. Эту же команду запускает CI на push и pull request.
 - `mise run gen` — перегенерировать `openapi/openapi.yaml`, Go-сервер и клиентский SDK.
 - `mise run mutation:booking` — временно сломать правило пересечения бронирований и убедиться, что тест конфликта падает.
 - `mise run test:e2e` — браузерный сценарий Playwright на реальных backend и frontend с временной SQLite.
@@ -12,11 +12,11 @@
 
 ## Устройство
 
-- `contract/` — TypeSpec, источник истины для API.
+- `contract/main.tsp` — TypeSpec, источник истины для API.
 - `openapi/openapi.yaml` — сгенерированный артефакт, коммитится: изменения контракта видно в диффе.
-- `backend/` — Go на `net/http`. `internal/httpapi/api.gen.go` — сгенерированные типы, маршруты и strict-сервер; `internal/httpapi/server.go` — реализация обработчиков.
-- `frontend/` — React + Vite + Mantine. `src/client/` — сгенерированный клиентский SDK.
-- Сгенерированные файлы не редактировать: менять `contract/main.tsp` и запускать `mise run gen`.
+- `backend/` — Go на `net/http`. `backend/internal/httpapi/api.gen.go` — сгенерированные типы, маршруты и strict-сервер; `backend/internal/httpapi/server.go` — реализация обработчиков; `backend/internal/httpapi/store.go` и `migrations/` — SQLite.
+- `frontend/` — React + Vite + Mantine. `frontend/src/client/**` — сгенерированный клиентский SDK; `frontend/e2e/` — Playwright.
+- Генерируемые пути: `openapi/openapi.yaml`, `backend/internal/httpapi/api.gen.go`, `frontend/src/client/**`. Их запрещено редактировать руками: менять `contract/main.tsp` и запускать `mise run gen`. `mise run check:generated` повторяет генерацию и ловит расхождение, включая новые файлы, в том числе в pre-commit (`hk`).
 
 ## Правила
 
