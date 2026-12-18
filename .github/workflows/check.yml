@@ -2,6 +2,7 @@ name: check
 
 on:
   push:
+  pull_request:
 
 jobs:
   check:
@@ -14,5 +15,5 @@ jobs:
       - name: Install dependencies and generate code
         run: mise run setup
 
-      - name: Lint, typecheck, test, build
+      - name: Lint, typecheck, test, build, mutation and E2E
         run: mise run check

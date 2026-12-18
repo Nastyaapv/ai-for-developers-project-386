@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetHealthData, GetHealthResponses } from './types.gen';
+import type { ArchiveEventTypeData, ArchiveEventTypeErrors, ArchiveEventTypeResponses, CreateBookingData, CreateBookingErrors, CreateBookingResponses, CreateEventTypeData, CreateEventTypeErrors, CreateEventTypeResponses, GetBookingData, GetBookingErrors, GetBookingResponses, GetHealthData, GetHealthResponses, ListAdminBookingsData, ListAdminBookingsResponses, ListAdminEventTypesData, ListAdminEventTypesResponses, ListEventTypesData, ListEventTypeSlotsData, ListEventTypeSlotsErrors, ListEventTypeSlotsResponses, ListEventTypesResponses, UpdateEventTypeData, UpdateEventTypeErrors, UpdateEventTypeResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,72 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * Предстоящие встречи всех типов, по времени начала.
+ */
+export const listAdminBookings = <ThrowOnError extends boolean = false>(options?: Options<ListAdminBookingsData, ThrowOnError>): RequestResult<ListAdminBookingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListAdminBookingsResponses, unknown, ThrowOnError>({ url: '/api/admin/bookings', ...options });
+
+/**
+ * Все типы встреч, включая архивные.
+ */
+export const listAdminEventTypes = <ThrowOnError extends boolean = false>(options?: Options<ListAdminEventTypesData, ThrowOnError>): RequestResult<ListAdminEventTypesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListAdminEventTypesResponses, unknown, ThrowOnError>({ url: '/api/admin/event-types', ...options });
+
+/**
+ * Создать тип встречи.
+ */
+export const createEventType = <ThrowOnError extends boolean = false>(options: Options<CreateEventTypeData, ThrowOnError>): RequestResult<CreateEventTypeResponses, CreateEventTypeErrors, ThrowOnError> => (options.client ?? client).post<CreateEventTypeResponses, CreateEventTypeErrors, ThrowOnError>({
+    url: '/api/admin/event-types',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Архивировать тип встречи (идемпотентно).
+ */
+export const archiveEventType = <ThrowOnError extends boolean = false>(options: Options<ArchiveEventTypeData, ThrowOnError>): RequestResult<ArchiveEventTypeResponses, ArchiveEventTypeErrors, ThrowOnError> => (options.client ?? client).delete<ArchiveEventTypeResponses, ArchiveEventTypeErrors, ThrowOnError>({ url: '/api/admin/event-types/{id}', ...options });
+
+/**
+ * Частично обновить тип встречи.
+ */
+export const updateEventType = <ThrowOnError extends boolean = false>(options: Options<UpdateEventTypeData, ThrowOnError>): RequestResult<UpdateEventTypeResponses, UpdateEventTypeErrors, ThrowOnError> => (options.client ?? client).patch<UpdateEventTypeResponses, UpdateEventTypeErrors, ThrowOnError>({
+    url: '/api/admin/event-types/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Создать бронирование.
+ */
+export const createBooking = <ThrowOnError extends boolean = false>(options: Options<CreateBookingData, ThrowOnError>): RequestResult<CreateBookingResponses, CreateBookingErrors, ThrowOnError> => (options.client ?? client).post<CreateBookingResponses, CreateBookingErrors, ThrowOnError>({
+    url: '/api/bookings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Прочитать бронирование по идентификатору.
+ */
+export const getBooking = <ThrowOnError extends boolean = false>(options: Options<GetBookingData, ThrowOnError>): RequestResult<GetBookingResponses, GetBookingErrors, ThrowOnError> => (options.client ?? client).get<GetBookingResponses, GetBookingErrors, ThrowOnError>({ url: '/api/bookings/{id}', ...options });
+
+/**
+ * Активные типы встреч (без архивных), стабильный порядок создания.
+ */
+export const listEventTypes = <ThrowOnError extends boolean = false>(options?: Options<ListEventTypesData, ThrowOnError>): RequestResult<ListEventTypesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListEventTypesResponses, unknown, ThrowOnError>({ url: '/api/event-types', ...options });
+
+/**
+ * Свободные слоты типа встречи в окне 14 дней.
+ */
+export const listEventTypeSlots = <ThrowOnError extends boolean = false>(options: Options<ListEventTypeSlotsData, ThrowOnError>): RequestResult<ListEventTypeSlotsResponses, ListEventTypeSlotsErrors, ThrowOnError> => (options.client ?? client).get<ListEventTypeSlotsResponses, ListEventTypeSlotsErrors, ThrowOnError>({ url: '/api/event-types/{id}/slots', ...options });
 
 /**
  * Дымовая проверка: сервис поднялся и отвечает.

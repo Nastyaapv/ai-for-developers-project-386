@@ -5,6 +5,82 @@ export type ClientOptions = {
 };
 
 /**
+ * Бронирование в списке владельца.
+ */
+export type AdminBooking = {
+    id: string;
+    eventTypeId: string;
+    start: string;
+    end: string;
+    guestName: string;
+    guestEmail: string;
+    guestComment?: string;
+    createdAt: string;
+    eventTypeTitle: string;
+};
+
+/**
+ * Бронирование звонка.
+ */
+export type Booking = {
+    id: string;
+    eventTypeId: string;
+    start: string;
+    end: string;
+    guestName: string;
+    guestEmail: string;
+    guestComment?: string;
+    createdAt: string;
+};
+
+/**
+ * Данные для создания бронирования.
+ */
+export type CreateBookingRequest = {
+    eventTypeId: string;
+    start: string;
+    guestName: string;
+    guestEmail: string;
+    guestComment?: string;
+};
+
+/**
+ * Данные для создания типа встречи.
+ */
+export type CreateEventTypeRequest = {
+    title: string;
+    description?: string;
+    durationMinutes: number;
+};
+
+/**
+ * Тип встречи — шаблон звонка с названием, описанием и длительностью.
+ */
+export type EventType = {
+    id: string;
+    title: string;
+    description?: string;
+    durationMinutes: number;
+    archived: boolean;
+};
+
+/**
+ * Существующая бронь гостя.
+ */
+export type ExistingBooking = {
+    start: string;
+    end: string;
+};
+
+/**
+ * Ошибка поля формы.
+ */
+export type FieldError = {
+    field: string;
+    message: string;
+};
+
+/**
  * Состояние сервиса.
  */
 export type HealthStatus = {
@@ -13,6 +89,253 @@ export type HealthStatus = {
      */
     status: 'ok';
 };
+
+/**
+ * Ответ об ошибке в формате RFC 9457.
+ */
+export type Problem = {
+    type: string;
+    title: string;
+    status: number;
+    detail: string;
+    errors?: Array<FieldError>;
+    existingBooking?: ExistingBooking;
+};
+
+/**
+ * Свободный интервал времени.
+ */
+export type Slot = {
+    start: string;
+    end: string;
+};
+
+/**
+ * Частичное обновление типа встречи.
+ */
+export type UpdateEventTypeRequest = {
+    title?: string;
+    description?: string;
+    durationMinutes?: number;
+};
+
+export type ListAdminBookingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/admin/bookings';
+};
+
+export type ListAdminBookingsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<AdminBooking>;
+};
+
+export type ListAdminBookingsResponse = ListAdminBookingsResponses[keyof ListAdminBookingsResponses];
+
+export type ListAdminEventTypesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/admin/event-types';
+};
+
+export type ListAdminEventTypesResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<EventType>;
+};
+
+export type ListAdminEventTypesResponse = ListAdminEventTypesResponses[keyof ListAdminEventTypesResponses];
+
+export type CreateEventTypeData = {
+    body: CreateEventTypeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/admin/event-types';
+};
+
+export type CreateEventTypeErrors = {
+    /**
+     * Client error
+     */
+    422: Problem;
+};
+
+export type CreateEventTypeError = CreateEventTypeErrors[keyof CreateEventTypeErrors];
+
+export type CreateEventTypeResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: EventType;
+};
+
+export type CreateEventTypeResponse = CreateEventTypeResponses[keyof CreateEventTypeResponses];
+
+export type ArchiveEventTypeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/event-types/{id}';
+};
+
+export type ArchiveEventTypeErrors = {
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: Problem;
+};
+
+export type ArchiveEventTypeError = ArchiveEventTypeErrors[keyof ArchiveEventTypeErrors];
+
+export type ArchiveEventTypeResponses = {
+    /**
+     * There is no content to send for this request, but the headers may be useful.
+     */
+    204: void;
+};
+
+export type ArchiveEventTypeResponse = ArchiveEventTypeResponses[keyof ArchiveEventTypeResponses];
+
+export type UpdateEventTypeData = {
+    body: UpdateEventTypeRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/event-types/{id}';
+};
+
+export type UpdateEventTypeErrors = {
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: Problem;
+    /**
+     * Client error
+     */
+    422: Problem;
+};
+
+export type UpdateEventTypeError = UpdateEventTypeErrors[keyof UpdateEventTypeErrors];
+
+export type UpdateEventTypeResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: EventType;
+};
+
+export type UpdateEventTypeResponse = UpdateEventTypeResponses[keyof UpdateEventTypeResponses];
+
+export type CreateBookingData = {
+    body: CreateBookingRequest;
+    path?: never;
+    query?: never;
+    url: '/api/bookings';
+};
+
+export type CreateBookingErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: Problem;
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: Problem;
+    /**
+     * Client error
+     */
+    422: Problem;
+};
+
+export type CreateBookingError = CreateBookingErrors[keyof CreateBookingErrors];
+
+export type CreateBookingResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: Booking;
+};
+
+export type CreateBookingResponse = CreateBookingResponses[keyof CreateBookingResponses];
+
+export type GetBookingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/bookings/{id}';
+};
+
+export type GetBookingErrors = {
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: Problem;
+};
+
+export type GetBookingError = GetBookingErrors[keyof GetBookingErrors];
+
+export type GetBookingResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Booking;
+};
+
+export type GetBookingResponse = GetBookingResponses[keyof GetBookingResponses];
+
+export type ListEventTypesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/event-types';
+};
+
+export type ListEventTypesResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<EventType>;
+};
+
+export type ListEventTypesResponse = ListEventTypesResponses[keyof ListEventTypesResponses];
+
+export type ListEventTypeSlotsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/event-types/{id}/slots';
+};
+
+export type ListEventTypeSlotsErrors = {
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: Problem;
+};
+
+export type ListEventTypeSlotsError = ListEventTypeSlotsErrors[keyof ListEventTypeSlotsErrors];
+
+export type ListEventTypeSlotsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<Slot>;
+};
+
+export type ListEventTypeSlotsResponse = ListEventTypeSlotsResponses[keyof ListEventTypeSlotsResponses];
 
 export type GetHealthData = {
     body?: never;

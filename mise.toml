@@ -15,10 +15,11 @@ PORT = "8080"
 # --- Установка ---------------------------------------------------------------
 
 [tasks.setup]
-description = "Установить зависимости, сгенерировать код и подключить git-хуки"
+description = "Установить зависимости, сгенерировать код, поставить браузер Playwright и подключить git-хуки"
 run = [
   { task = "deps" },
   { task = "gen" },
+  { task = "playwright:install" },
   "hk install --mise",
 ]
 
@@ -71,17 +72,20 @@ run = "npm run gen"
 # --- Проверки ----------------------------------------------------------------
 
 [tasks.check]
-description = "Линтер, типы, тесты и сборка — всё, что сейчас есть в проекте"
+description = "Все проверки: генерация, линтеры, типы, тесты, сборка, мутация и E2E"
 run = [
   { task = "check:generated" },
   { tasks = ["lint", "typecheck", "test", "build"] },
+  { task = "mutation:booking" },
+  { task = "test:e2e" },
 ]
 
 [tasks."check:generated"]
 description = "Проверить, что сгенерированный код совпадает с контрактом"
 run = [
   { task = "gen" },
-  "git diff --exit-code -- openapi backend/internal/httpapi frontend/src/client",
+  "git diff --exit-code -- openapi/openapi.yaml backend/internal/httpapi/api.gen.go frontend/src/client",
+  "test -z \"$(git ls-files --others --exclude-standard -- openapi/openapi.yaml backend/internal/httpapi/api.gen.go frontend/src/client)\"",
 ]
 
 [tasks.lint]
@@ -119,6 +123,20 @@ run = "go test ./..."
 description = "vitest"
 dir = "frontend"
 run = "npm test"
+
+[tasks."playwright:install"]
+description = "Установить браузер Chromium для Playwright"
+dir = "frontend"
+run = "if [ \"$(uname -s)\" = \"Linux\" ]; then npx playwright install --with-deps chromium; else npx playwright install chromium; fi"
+
+[tasks."test:e2e"]
+description = "Браузерный E2E на реальных backend и frontend"
+dir = "frontend"
+run = "npm run test:e2e"
+
+[tasks."mutation:booking"]
+description = "Мутационная проверка правила пересечения бронирований"
+run = "bash scripts/mutation-booking.sh"
 
 [tasks.build]
 description = "Сборка бэкенда и фронтенда"
