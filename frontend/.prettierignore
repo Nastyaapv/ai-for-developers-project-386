@@ -3,3 +3,6 @@ node_modules
 src/client
 package-lock.json
 coverage
+
+test-results
+playwright-report
