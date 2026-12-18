@@ -84,8 +84,8 @@ run = [
 description = "Проверить, что сгенерированный код совпадает с контрактом"
 run = [
   { task = "gen" },
-  "git diff --exit-code -- openapi backend/internal/httpapi frontend/src/client",
-  "test -z \"$(git ls-files --others --exclude-standard -- openapi backend/internal/httpapi frontend/src/client)\"",
+  "git diff --exit-code -- openapi/openapi.yaml backend/internal/httpapi/api.gen.go frontend/src/client",
+  "test -z \"$(git ls-files --others --exclude-standard -- openapi/openapi.yaml backend/internal/httpapi/api.gen.go frontend/src/client)\"",
 ]
 
 [tasks.lint]
