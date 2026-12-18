@@ -15,6 +15,8 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
+import { ProblemAlert } from '../components/ProblemAlert';
+import { asProblem } from '../lib/problem';
 import {
   archiveEventType,
   createEventType,
@@ -31,41 +33,6 @@ type FormState = {
 };
 
 const emptyForm: FormState = { title: '', description: '', durationMinutes: 30 };
-
-function asProblem(value: unknown): Problem {
-  if (value && typeof value === 'object') {
-    const candidate = value as Partial<Problem>;
-    return {
-      type: candidate.type ?? 'unknown',
-      title: candidate.title ?? 'Ошибка',
-      status: candidate.status ?? 0,
-      detail: candidate.detail ?? 'Не удалось выполнить запрос.',
-      errors: candidate.errors,
-      existingBooking: candidate.existingBooking,
-    };
-  }
-  return {
-    type: 'unknown',
-    title: 'Ошибка',
-    status: 0,
-    detail: 'Не удалось выполнить запрос.',
-  };
-}
-
-function ProblemAlert({ problem }: { problem: Problem }) {
-  return (
-    <Alert color={problem.type === 'validation_failed' ? 'orange' : 'red'} title={problem.title}>
-      <Stack gap={4}>
-        <Text size="sm">{problem.detail}</Text>
-        {problem.errors?.map((item) => (
-          <Text key={item.field} size="sm">
-            {item.field}: {item.message}
-          </Text>
-        ))}
-      </Stack>
-    </Alert>
-  );
-}
 
 export function AdminPage() {
   const [eventTypes, setEventTypes] = useState<EventType[]>([]);

@@ -7,16 +7,30 @@ import {
   Container,
   Group,
   Loader,
+  Modal,
   SimpleGrid,
   Stack,
   Text,
+  Textarea,
+  TextInput,
   Title,
 } from '@mantine/core';
 import { DatePicker } from '@mantine/dates';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { Link } from 'react-router-dom';
-import { listEventTypeSlots, listEventTypes, type EventType, type Slot } from '../client';
+import {
+  createBooking,
+  getBooking,
+  listEventTypeSlots,
+  listEventTypes,
+  type Booking,
+  type EventType,
+  type Problem,
+  type Slot,
+} from '../client';
+import { ProblemAlert } from '../components/ProblemAlert';
+import { asProblem } from '../lib/problem';
 import { routes } from '../routes';
 
 dayjs.extend(utc);
@@ -25,6 +39,10 @@ const initialCalendarDate = new Date();
 
 function moscowTime(value: string) {
   return dayjs.utc(value).utcOffset(180);
+}
+
+function formatMoscowDateTime(value: string) {
+  return moscowTime(value).format('DD.MM.YYYY HH:mm');
 }
 
 export function BookingPage() {
@@ -39,6 +57,14 @@ export function BookingPage() {
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [slotsReloadKey, setSlotsReloadKey] = useState(0);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
+
+  const [guestName, setGuestName] = useState('');
+  const [guestEmail, setGuestEmail] = useState('');
+  const [guestComment, setGuestComment] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [confirmation, setConfirmation] = useState<Booking | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,13 +137,70 @@ export function BookingPage() {
     [selectedDate, slots],
   );
 
+  const reloadSlots = () => {
+    setSlotsLoading(true);
+    setSlotsError(null);
+    setSlotsReloadKey((key) => key + 1);
+  };
+
   const selectType = (id: string) => {
     setSelectedTypeId(id);
     setSelectedDate(null);
+    setSelectedSlot(null);
+    setConfirmation(null);
     setSlots([]);
     setSlotsError(null);
     setSlotsLoading(true);
     setSlotsReloadKey((key) => key + 1);
+  };
+
+  const submitBooking = async () => {
+    if (!selectedType || !selectedSlot) return;
+    setSubmitting(true);
+    setProblem(null);
+    try {
+      const result = await createBooking({
+        body: {
+          eventTypeId: selectedType.id,
+          start: selectedSlot.start,
+          guestName,
+          guestEmail,
+          guestComment: guestComment.trim() === '' ? undefined : guestComment,
+        },
+      });
+      if (result.error !== undefined) {
+        const apiProblem = asProblem(result.error);
+        setProblem(apiProblem);
+        if (apiProblem.type === 'slot_taken') {
+          setSelectedSlot(null);
+          reloadSlots();
+        }
+        return;
+      }
+      const created = result.data;
+      if (!created) {
+        setProblem(asProblem(null));
+        return;
+      }
+      let booking = created;
+      try {
+        const fetched = await getBooking({ path: { id: created.id } });
+        if (fetched.error === undefined && fetched.data) {
+          booking = fetched.data;
+        }
+      } catch {
+        booking = created;
+      }
+      setConfirmation(booking);
+      setSelectedSlot(null);
+      setGuestName('');
+      setGuestEmail('');
+      setGuestComment('');
+    } catch {
+      setProblem(asProblem(null));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -187,7 +270,26 @@ export function BookingPage() {
           </Stack>
         )}
 
-        {selectedType && (
+        {confirmation && selectedType && (
+          <Card withBorder radius="md" padding="lg" data-testid="booking-confirmation">
+            <Stack gap="xs">
+              <Title order={2}>Вы забронировали звонок</Title>
+              <Text>
+                Тип встречи: <strong>{selectedType.title}</strong>
+              </Text>
+              <Text>
+                Время: {formatMoscowDateTime(confirmation.start)}–
+                {moscowTime(confirmation.end).format('HH:mm')} (МСК)
+              </Text>
+              <Text>
+                Гость: {confirmation.guestName}, {confirmation.guestEmail}
+              </Text>
+              {confirmation.guestComment && <Text>Комментарий: {confirmation.guestComment}</Text>}
+            </Stack>
+          </Card>
+        )}
+
+        {selectedType && !confirmation && (
           <Stack gap="md">
             <Title order={2}>Выберите день</Title>
             {slotsLoading && (
@@ -198,16 +300,7 @@ export function BookingPage() {
             )}
             {!slotsLoading && slotsError && (
               <Alert color="red" title={slotsError}>
-                <Button
-                  variant="light"
-                  color="red"
-                  mt="sm"
-                  onClick={() => {
-                    setSlotsLoading(true);
-                    setSlotsError(null);
-                    setSlotsReloadKey((key) => key + 1);
-                  }}
-                >
+                <Button variant="light" color="red" mt="sm" onClick={reloadSlots}>
                   Повторить
                 </Button>
               </Alert>
@@ -216,7 +309,10 @@ export function BookingPage() {
               <>
                 <DatePicker
                   value={selectedDate}
-                  onChange={setSelectedDate}
+                  onChange={(value) => {
+                    setSelectedDate(value);
+                    setSelectedSlot(null);
+                  }}
                   excludeDate={(date) => !availableDates.has(date)}
                   getDayAriaLabel={(date) => dayjs(date).format('DD.MM.YYYY')}
                   defaultDate={initialCalendarDate}
@@ -240,8 +336,9 @@ export function BookingPage() {
                         {daySlots.map((slot) => (
                           <Button
                             key={slot.start}
-                            variant="light"
+                            variant={selectedSlot?.start === slot.start ? 'filled' : 'light'}
                             aria-label={`Слот ${moscowTime(slot.start).format('HH:mm')}`}
+                            onClick={() => setSelectedSlot(slot)}
                           >
                             {moscowTime(slot.start).format('HH:mm')}–
                             {moscowTime(slot.end).format('HH:mm')}
@@ -256,10 +353,85 @@ export function BookingPage() {
           </Stack>
         )}
 
+        {selectedType && selectedSlot && !confirmation && (
+          <Card withBorder radius="md" padding="lg">
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submitBooking();
+              }}
+            >
+              <Stack gap="md">
+                <Title order={3}>Ваши данные</Title>
+                <Text size="sm" c="dimmed">
+                  {selectedType.title}, {formatMoscowDateTime(selectedSlot.start)}–
+                  {moscowTime(selectedSlot.end).format('HH:mm')} (МСК)
+                </Text>
+                <TextInput
+                  label="Имя"
+                  value={guestName}
+                  onChange={(event) => setGuestName(event.currentTarget.value)}
+                  required
+                />
+                <TextInput
+                  label="Email"
+                  type="email"
+                  value={guestEmail}
+                  onChange={(event) => setGuestEmail(event.currentTarget.value)}
+                  required
+                />
+                <Textarea
+                  label="Комментарий"
+                  value={guestComment}
+                  onChange={(event) => setGuestComment(event.currentTarget.value)}
+                />
+                <Group justify="flex-end">
+                  <Button type="submit" loading={submitting}>
+                    Забронировать
+                  </Button>
+                </Group>
+              </Stack>
+            </form>
+          </Card>
+        )}
+
         <Anchor component={Link} to={routes.home}>
           На главную
         </Anchor>
       </Stack>
+
+      <Modal
+        opened={problem !== null}
+        onClose={() => setProblem(null)}
+        title={problem?.title ?? 'Ошибка'}
+      >
+        {problem && (
+          <Stack gap="md">
+            <ProblemAlert problem={problem} />
+            {problem.existingBooking && (
+              <Text>
+                Существующая запись: {formatMoscowDateTime(problem.existingBooking.start)}–
+                {moscowTime(problem.existingBooking.end).format('HH:mm')} (МСК)
+              </Text>
+            )}
+            {problem.type === 'slot_taken' && (
+              <Text size="sm" c="dimmed">
+                Список свободных слотов обновлён.
+              </Text>
+            )}
+            <Group justify="flex-end">
+              {(problem.status >= 500 || problem.type === 'unknown') && (
+                <Button onClick={() => void submitBooking()} loading={submitting}>
+                  Повторить
+                </Button>
+              )}
+              <Button variant="default" onClick={() => setProblem(null)}>
+                Закрыть
+              </Button>
+            </Group>
+          </Stack>
+        )}
+      </Modal>
     </Container>
   );
 }

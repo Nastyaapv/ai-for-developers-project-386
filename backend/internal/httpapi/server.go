@@ -5,15 +5,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/Nastyaapv/ai-for-developers-project-386/backend/internal/calendar"
 )
-
-var emailPattern = regexp.MustCompile(`^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$`)
 
 // Server реализует контракт из OpenAPI (StrictServerInterface).
 type Server struct {
@@ -172,20 +169,20 @@ func (s *Server) CreateBooking(ctx context.Context, request CreateBookingRequest
 		fieldErrors = append(fieldErrors, FieldError{Field: "eventTypeId", Message: "укажите тип встречи"})
 	}
 
-	guestName := strings.TrimSpace(body.GuestName)
+	guestName := calendar.NormalizeGuestName(body.GuestName)
 	nameLength := utf8.RuneCountInString(guestName)
 	if nameLength < 1 || nameLength > 100 {
 		fieldErrors = append(fieldErrors, FieldError{Field: "guestName", Message: "имя должно быть от 1 до 100 символов"})
 	}
 
-	guestEmail := strings.ToLower(strings.TrimSpace(body.GuestEmail))
-	if len(guestEmail) > 254 || !emailPattern.MatchString(guestEmail) {
+	guestEmail := calendar.NormalizeEmail(body.GuestEmail)
+	if !calendar.IsValidEmail(guestEmail) {
 		fieldErrors = append(fieldErrors, FieldError{Field: "guestEmail", Message: "укажите корректный email до 254 символов"})
 	}
 
 	var guestComment *string
 	if body.GuestComment != nil {
-		comment := strings.TrimSpace(*body.GuestComment)
+		comment := calendar.NormalizeGuestComment(*body.GuestComment)
 		if utf8.RuneCountInString(comment) > 1000 {
 			fieldErrors = append(fieldErrors, FieldError{Field: "guestComment", Message: "комментарий должен быть не длиннее 1000 символов"})
 		}
