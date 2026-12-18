@@ -673,6 +673,96 @@ func TestConcurrentBookingsSameEmail(t *testing.T) {
 	}
 }
 
+func TestListAdminBookingsFiltersTodayAndFutureSorted(t *testing.T) {
+	now := time.Date(2026, 12, 14, 8, 0, 0, 0, calendar.MoscowLocation)
+	server := mustOpen(t, filepath.Join(t.TempDir(), "calendar.db"), WithClock(func() time.Time { return now }))
+	handler := server.Handler()
+	type30 := findEventTypeByDuration(t, handler, 30)
+
+	bookings := []struct {
+		start   string
+		name    string
+		email   string
+		comment string
+	}{
+		{start: "2026-12-14T09:00:00+03:00", name: "Вчера утром", email: "d14a@example.com"},
+		{start: "2026-12-14T11:00:00+03:00", name: "Вчера днём", email: "d14b@example.com"},
+		{start: "2026-12-15T15:00:00+03:00", name: "Сегодня будущий", email: "d15c@example.com"},
+		{start: "2026-12-15T09:00:00+03:00", name: "Сегодня прошедший", email: "d15a@example.com"},
+		{start: "2026-12-15T10:30:00+03:00", name: "Сегодня средний", email: "d15b@example.com", comment: "Позвонить"},
+	}
+	for _, item := range bookings {
+		body := map[string]any{
+			"eventTypeId": type30.Id,
+			"start":       item.start,
+			"guestName":   item.name,
+			"guestEmail":  item.email,
+		}
+		if item.comment != "" {
+			body["guestComment"] = item.comment
+		}
+		rec := doJSON(t, handler, http.MethodPost, "/api/bookings", body)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("create booking at %s status = %d: %s", item.start, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := doJSON(t, handler, http.MethodDelete, "/api/admin/event-types/"+type30.Id, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("archive status = %d", rec.Code)
+	}
+
+	// Наступает 15 декабря 12:00 по Москве: 14 декабря — уже вчера,
+	// сегодняшняя встреча в 09:00 уже прошла, но должна остаться в списке.
+	now = time.Date(2026, 12, 15, 12, 0, 0, 0, calendar.MoscowLocation)
+	rec := doJSON(t, handler, http.MethodGet, "/api/admin/bookings", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("admin bookings status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "+03:00") {
+		t.Fatalf("admin bookings must use +03:00: %s", rec.Body.String())
+	}
+	var result []AdminBooking
+	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode admin bookings: %v", err)
+	}
+	if len(result) != 3 {
+		t.Fatalf("len = %d, want 3: %+v", len(result), result)
+	}
+	expectedStart := []time.Time{
+		time.Date(2026, 12, 15, 9, 0, 0, 0, calendar.MoscowLocation),
+		time.Date(2026, 12, 15, 10, 30, 0, 0, calendar.MoscowLocation),
+		time.Date(2026, 12, 15, 15, 0, 0, 0, calendar.MoscowLocation),
+	}
+	expectedName := []string{"Сегодня прошедший", "Сегодня средний", "Сегодня будущий"}
+	for i, item := range result {
+		if !item.Start.Equal(expectedStart[i]) {
+			t.Fatalf("item %d start = %s, want %s", i, item.Start, expectedStart[i])
+		}
+		if item.GuestName != expectedName[i] {
+			t.Fatalf("item %d guestName = %q, want %q", i, item.GuestName, expectedName[i])
+		}
+		if item.EventTypeTitle != "Консультация" {
+			t.Fatalf("item %d eventTypeTitle = %q", i, item.EventTypeTitle)
+		}
+		if item.Id == "" || item.EventTypeId != type30.Id || item.GuestEmail == "" || item.CreatedAt.IsZero() {
+			t.Fatalf("item %d missing fields: %+v", i, item)
+		}
+		if _, offset := item.Start.Zone(); offset != 3*60*60 {
+			t.Fatalf("item %d offset = %d, want +03:00", i, offset)
+		}
+		if !item.End.Equal(item.Start.Add(30 * time.Minute)) {
+			t.Fatalf("item %d end = %s", i, item.End)
+		}
+	}
+	if result[1].GuestComment == nil || *result[1].GuestComment != "Позвонить" {
+		t.Fatalf("comment missing: %+v", result[1].GuestComment)
+	}
+	for _, item := range result {
+		if item.Start.Before(time.Date(2026, 12, 15, 0, 0, 0, 0, calendar.MoscowLocation)) {
+			t.Fatalf("yesterday booking leaked into list: %s", item.Start)
+		}
+	}
+}
+
 func TestSeedIsIdempotentAndPreservesArchived(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "calendar.db")
 	first := mustOpen(t, path)

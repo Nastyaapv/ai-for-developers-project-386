@@ -17,7 +17,6 @@ import {
 } from '@mantine/core';
 import { DatePicker } from '@mantine/dates';
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { Link } from 'react-router-dom';
 import {
   createBooking,
@@ -30,20 +29,11 @@ import {
   type Slot,
 } from '../client';
 import { ProblemAlert } from '../components/ProblemAlert';
+import { formatMoscowDateTime, moscowTime } from '../lib/moscowTime';
 import { asProblem } from '../lib/problem';
 import { routes } from '../routes';
 
-dayjs.extend(utc);
-
 const initialCalendarDate = new Date();
-
-function moscowTime(value: string) {
-  return dayjs.utc(value).utcOffset(180);
-}
-
-function formatMoscowDateTime(value: string) {
-  return moscowTime(value).format('DD.MM.YYYY HH:mm');
-}
 
 export function BookingPage() {
   const [eventTypes, setEventTypes] = useState<EventType[]>([]);

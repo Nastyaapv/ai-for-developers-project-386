@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   archiveEventType,
   createEventType,
+  listAdminBookings,
   listAdminEventTypes,
   updateEventType,
+  type AdminBooking,
   type EventType,
 } from '../client';
 import { AdminPage } from './AdminPage';
@@ -15,6 +17,7 @@ vi.mock('../client', () => ({
   createEventType: vi.fn(),
   updateEventType: vi.fn(),
   archiveEventType: vi.fn(),
+  listAdminBookings: vi.fn(),
 }));
 
 const activeType: EventType = {
@@ -32,6 +35,30 @@ const archivedType: EventType = {
   durationMinutes: 45,
   archived: true,
 };
+
+const adminBookings: AdminBooking[] = [
+  {
+    id: 'booking-1',
+    eventTypeId: 'active-1',
+    eventTypeTitle: 'Знакомство',
+    guestName: 'Иван',
+    guestEmail: 'ivan@example.com',
+    guestComment: 'Вопрос по проекту',
+    start: '2026-12-14T10:00:00+03:00',
+    end: '2026-12-14T10:15:00+03:00',
+    createdAt: '2026-12-13T08:00:00+03:00',
+  },
+  {
+    id: 'booking-2',
+    eventTypeId: 'archived-1',
+    eventTypeTitle: 'Старый формат',
+    guestName: 'Мария',
+    guestEmail: 'maria@example.com',
+    start: '2026-12-15T12:00:00+03:00',
+    end: '2026-12-15T12:45:00+03:00',
+    createdAt: '2026-12-13T09:00:00+03:00',
+  },
+];
 
 beforeEach(() => {
   vi.mocked(listAdminEventTypes).mockResolvedValue({
@@ -51,6 +78,11 @@ beforeEach(() => {
   } as never);
   vi.mocked(archiveEventType).mockResolvedValue({
     data: undefined,
+    error: undefined,
+    response: new Response(),
+  } as never);
+  vi.mocked(listAdminBookings).mockResolvedValue({
+    data: adminBookings,
     error: undefined,
     response: new Response(),
   } as never);
@@ -156,5 +188,55 @@ describe('админка: типы встреч', () => {
     await waitFor(() => {
       expect(archiveEventType).toHaveBeenCalledWith({ path: { id: 'active-1' } });
     });
+  });
+});
+
+describe('админка: встречи', () => {
+  it('показывает предстоящие встречи всех типов', async () => {
+    renderPage();
+    await screen.findByText('Знакомство');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Встречи' }));
+
+    expect(await screen.findByText('Иван')).toBeInTheDocument();
+    expect(screen.getByText('ivan@example.com')).toBeInTheDocument();
+    expect(screen.getByText('Вопрос по проекту')).toBeInTheDocument();
+    expect(screen.getByText('Мария')).toBeInTheDocument();
+    expect(screen.getByText('maria@example.com')).toBeInTheDocument();
+    expect(screen.getAllByText('Старый формат').length).toBeGreaterThan(0);
+    expect(screen.getByText('14.12.2026 10:00–10:15')).toBeInTheDocument();
+    expect(screen.getByText('15.12.2026 12:00–12:45')).toBeInTheDocument();
+  });
+
+  it('показывает пустое состояние списка встреч', async () => {
+    vi.mocked(listAdminBookings).mockResolvedValue({
+      data: [],
+      error: undefined,
+      response: new Response(),
+    } as never);
+    renderPage();
+    await screen.findByText('Знакомство');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Встречи' }));
+
+    expect(await screen.findByText('Предстоящих встреч нет.')).toBeInTheDocument();
+  });
+
+  it('показывает ошибку загрузки встреч и повторяет запрос', async () => {
+    vi.mocked(listAdminBookings)
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({
+        data: adminBookings,
+        error: undefined,
+        response: new Response(),
+      } as never);
+    renderPage();
+    await screen.findByText('Знакомство');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Встречи' }));
+    expect(await screen.findByText('Не удалось загрузить встречи')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+    expect(await screen.findByText('Иван')).toBeInTheDocument();
   });
 });
