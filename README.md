@@ -60,7 +60,11 @@ frontend/     React + Vite + Mantine, src/client — сгенерированн�
 
 ## Коммиты
 
-[Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>): <summary>`, например `feat(booking): add slot selection`. Формат проверяется commit-msg хуком hk.
+[Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>): <summary>`, например `feat(booking): add slot selection`. Формат проверяется commit-msg хуком hk. Коммит реализации ссылается на тикет: `feat: запись на свободный слот (#12)`.
+
+## Релизы
+
+Релизы готовит [release-please](https://github.com/googleapis/release-please) по Conventional Commits. Workflow `.github/workflows/release-please.yml` запускается на push в `main`, обновляет `CHANGELOG.md`, поднимает версию и открывает release-PR. После merge release-PR создаётся тег `vX.Y.Z` и GitHub Release. Начальная версия — `1.0.0` (`release-please-config.json`, `.release-please-manifest.json`).
 
 ---
 
