@@ -298,6 +298,7 @@ export function BookingPage() {
             {!slotsLoading && !slotsError && (
               <>
                 <DatePicker
+                  key={slots[0]?.start.slice(0, 7) ?? 'initial'}
                   value={selectedDate}
                   onChange={(value) => {
                     setSelectedDate(value);
@@ -305,7 +306,9 @@ export function BookingPage() {
                   }}
                   excludeDate={(date) => !availableDates.has(date)}
                   getDayAriaLabel={(date) => dayjs(date).format('DD.MM.YYYY')}
-                  defaultDate={initialCalendarDate}
+                  defaultDate={
+                    slots[0]?.start.slice(0, 10) ?? dayjs(initialCalendarDate).format('YYYY-MM-DD')
+                  }
                   aria-label="Календарь свободных слотов"
                 />
                 {!selectedDate && slots.length === 0 && (

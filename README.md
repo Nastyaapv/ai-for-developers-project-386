@@ -9,7 +9,7 @@
 - **Контракт:** TypeSpec → OpenAPI 3.0 (`contract/` → `openapi/openapi.yaml`)
 - **Бэкенд:** Go 1.27, `net/http`, сервер сгенерирован oapi-codegen (strict server)
 - **Фронтенд:** TypeScript, React, Vite, Mantine; клиентский SDK сгенерирован `@hey-api/openapi-ts`
-- **Тесты:** `go test` и Vitest
+- **Тесты:** `go test`, Vitest и Playwright (браузерный E2E)
 - **Линтеры:** golangci-lint, oxlint, Prettier
 - **Окружение и задачи:** mise (версии, задачи, daemons, хуки), git-хуки — hk
 
@@ -34,7 +34,7 @@ mise run dev
 - Фронтенд: http://localhost:5173
 - Бэкенд: http://localhost:8080/health
 
-Vite проксирует `/health` на бэкенд, поэтому фронтенд и API живут на одном origin.
+Vite проксирует `/api` и `/health` на бэкенд, поэтому фронтенд и API живут на одном origin.
 Остановить фоновые процессы: `mise run stop`.
 
 ## Проверки
@@ -43,9 +43,15 @@ Vite проксирует `/health` на бэкенд, поэтому фронт
 mise run check
 ```
 
-Команда запускает линтеры, проверку типов, тесты и сборку. Ту же команду запускает GitHub Actions на каждый push (`.github/workflows/check.yml`).
+Команда запускает проверку расхождения с контрактом, линтеры, проверку типов, `go test`, Vitest, сборку, мутационную проверку правила пересечения и браузерный E2E на реальных backend и frontend с временной SQLite. Ту же команду запускает GitHub Actions на push и pull request (`.github/workflows/check.yml`).
 
-Отдельные задачи: `mise run lint`, `mise run test`, `mise run typecheck`, `mise run build`.
+Отдельные задачи:
+
+- `mise run test:e2e` — браузерный сценарий Playwright: владелец создаёт тип встречи, гость выбирает день и слот, подтверждает бронь, владелец видит встречу в списке. Поднимает backend и frontend на отдельных портах с временной базой.
+- `mise run mutation:booking` — временно ломает правило пересечения интервалов, запускает тест конфликта и требует его падения, затем восстанавливает код.
+- `mise run lint`, `mise run test`, `mise run typecheck`, `mise run build`.
+
+`mise run setup` также устанавливает Chromium для Playwright.
 
 ## Устройство проекта
 
