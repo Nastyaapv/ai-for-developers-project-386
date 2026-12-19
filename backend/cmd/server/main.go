@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Nastyaapv/ai-for-developers-project-386/backend/internal/httpapi"
+	"github.com/Nastyaapv/ai-for-developers-project-386/backend/internal/web"
 )
 
 func main() {
@@ -21,9 +22,18 @@ func main() {
 	}
 	defer func() { _ = server.Close() }()
 
+	handler := server.Handler()
+	if staticDir := os.Getenv("STATIC_DIR"); staticDir != "" {
+		staticHandler, err := web.NewHandler(handler, staticDir)
+		if err != nil {
+			log.Fatalf("open static directory: %v", err)
+		}
+		handler = staticHandler
+	}
+
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           server.Handler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
